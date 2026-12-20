@@ -1,14 +1,33 @@
 @import "tailwindcss";
 
+:root {
+  --wb-paper: #f8f7f4;
+  --wb-card: #ffffff;
+  --wb-surface: #faf9f6;
+  --wb-border: #e6e4dd;
+  --wb-teal: #0f6b6e;
+  --wb-teal-hover: #0b5558;
+  --wb-teal-soft: #edf5f5;
+  --wb-ink: #1c2422;
+  --wb-ink-muted: #5a6562;
+  --wb-success: #1e7a4c;
+  --wb-error: #c2412d;
+  --wb-amber: #b45309;
+}
+
 @layer base {
   html,
   body {
     overflow-x: hidden;
-    background-color: #f8f7f4;
-    color: #1c2422;
+    overflow-x: clip;
+    max-width: 100%;
+    background-color: var(--wb-paper);
+    color: var(--wb-ink);
     font-family: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
   }
 
   /* Prevent iOS Safari auto-zoom on form controls */
@@ -17,6 +36,19 @@
   select {
     font-size: 16px;
   }
+
+  /* Clean, accessible keyboard focus indicator */
+  :focus-visible {
+    outline: 2px solid var(--wb-teal);
+    outline-offset: 2px;
+  }
+}
+
+/* Tactile printed-workbook card surface */
+.workbook-card {
+  background-color: var(--wb-card);
+  border: 1px solid var(--wb-border);
+  box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04);
 }
 
 /* Subtle horizontal scrollbar hiding for section step bars on phones */
@@ -26,4 +58,15 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,5 +1,8 @@
-import { NextResponse } from "next/server";
-import { isTeacherAuthenticated, isUsingDefaultPassword } from "@/lib/auth";
+import {
+  isTeacherAuthenticated,
+  isUsingDefaultPassword,
+  noStoreJson,
+} from "@/lib/auth";
 import {
   getAllUnits,
   getSettings,
@@ -13,7 +16,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const ok = await isTeacherAuthenticated();
   if (!ok) {
-    return NextResponse.json({ error: "Yetkisiz erişim." }, { status: 401 });
+    return noStoreJson({ error: "Yetkisiz erişim." }, { status: 401 });
   }
 
   try {
@@ -28,10 +31,10 @@ export async function GET() {
       usingDefaultPassword: isUsingDefaultPassword(),
     };
 
-    return NextResponse.json({ settings, units, submissions, status });
+    return noStoreJson({ settings, units, submissions, status });
   } catch (err) {
     console.error("GET /api/admin/data error:", err);
-    return NextResponse.json(
+    return noStoreJson(
       { error: "Panel verileri alınamadı." },
       { status: 500 }
     );

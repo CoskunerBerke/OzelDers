@@ -1,14 +1,19 @@
-import { NextResponse } from "next/server";
-import { SESSION_COOKIE_NAME } from "@/lib/auth";
+import { NextRequest } from "next/server";
+import {
+  getClearSessionCookieOptions,
+  noStoreJson,
+  SESSION_COOKIE_NAME,
+  verifySameOrigin,
+} from "@/lib/auth";
 
-export async function POST() {
-  const res = NextResponse.json({ ok: true });
-  res.cookies.set(SESSION_COOKIE_NAME, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 0,
-  });
+export const dynamic = "force-dynamic";
+
+export async function POST(req: NextRequest) {
+  if (!verifySameOrigin(req)) {
+    return noStoreJson({ error: "Geçersiz istek kaynağı." }, { status: 403 });
+  }
+
+  const res = noStoreJson({ ok: true });
+  res.cookies.set(SESSION_COOKIE_NAME, "", getClearSessionCookieOptions());
   return res;
 }

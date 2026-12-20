@@ -1,20 +1,41 @@
-import { NextRequest, NextResponse } from "next/server";
-import { isTeacherAuthenticated } from "@/lib/auth";
+import { NextRequest } from "next/server";
+import {
+  isSafeId,
+  isTeacherAuthenticated,
+  noStoreJson,
+  verifySameOrigin,
+} from "@/lib/auth";
 import { deleteUnit } from "@/lib/storage";
 
+export const dynamic = "force-dynamic";
+
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   const ok = await isTeacherAuthenticated();
   if (!ok) {
-    return NextResponse.json({ error: "Yetkisiz erişim." }, { status: 401 });
+    return noStoreJson({ error: "Yetkisiz erişim." }, { status: 401 });
+  }
+
+  if (!verifySameOrigin(req)) {
+    return noStoreJson({ error: "Geçersiz istek kaynağı." }, { status: 403 });
   }
 
   const { id } = await context.params;
-  const deleted = await deleteUnit(id);
-  if (!deleted) {
-    return NextResponse.json({ error: "Ödev bulunamadı." }, { status: 404 });
+  const trimmedId = typeof id === "string" ? id.trim() : "";
+  if (!isSafeId(trimmedId)) {
+    return noStoreJson({ error: "Geçersiz ödev kimliği." }, { status: 400 });
   }
-  return NextResponse.json({ ok: true });
+
+  try {
+    const deleted = await deleteUnit(trimmedId);
+    if (!deleted) {
+      return noStoreJson({ error: "Ödev bulunamadı." }, { status: 404 });
+    }
+    return noStoreJson({ ok: true });
+  } catch (err) {
+    console.error("DELETE /api/admin/units/[id] error:", err);
+    return noStoreJson({ error: "Ödev silinemedi." }, { status: 500 });
+  }
 }

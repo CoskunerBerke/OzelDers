@@ -1,9 +1,47 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getSettings, getUnitById } from "@/lib/storage";
-import { isTeacherAuthenticated } from "@/lib/auth";
+import { isSafeId, isTeacherAuthenticated } from "@/lib/auth";
 import StudentUnitPlayer from "@/components/StudentUnitPlayer";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  if (!isSafeId(id)) {
+    return {
+      title: "Çalışma Bulunamadı",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const [unit, isTeacher] = await Promise.all([
+    getUnitById(id),
+    isTeacherAuthenticated(),
+  ]);
+
+  if (!unit || (!unit.published && !isTeacher)) {
+    return {
+      title: "Çalışma Bulunamadı",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  if (!unit.published) {
+    return {
+      title: `${unit.title} (Taslak)`,
+      robots: { index: false, follow: false },
+    };
+  }
+
+  return {
+    title: unit.title,
+  };
+}
 
 export default async function UnitPage({
   params,
@@ -13,6 +51,8 @@ export default async function UnitPage({
   searchParams: Promise<{ preview?: string }>;
 }) {
   const { id } = await params;
+  if (!isSafeId(id)) notFound();
+
   const sp = await searchParams;
   const [unit, settings, isTeacher] = await Promise.all([
     getUnitById(id),

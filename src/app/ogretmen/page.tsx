@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { isTeacherAuthenticated, isUsingDefaultPassword } from "@/lib/auth";
 import {
   getAllUnits,
@@ -9,6 +10,15 @@ import TeacherDashboard from "@/components/TeacherDashboard";
 import TeacherLogin from "@/components/TeacherLogin";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Öğretmen Paneli",
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+  },
+};
 
 export default async function TeacherPage() {
   const authenticated = await isTeacherAuthenticated();
