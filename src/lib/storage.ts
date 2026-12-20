@@ -7,10 +7,12 @@ import {
   StorageMode,
   StudentSubmission,
 } from "./types";
-import { DEFAULT_SETTINGS, DEMO_UNIT } from "./seed";
+import { DEFAULT_SETTINGS } from "./seed";
+import { CATALOG_UNITS } from "./catalog";
 
 const KEYS = {
   initialized: "ozelders:v1:initialized",
+  syncedCatalogIds: "ozelders:v1:syncedCatalogIds",
   settings: "ozelders:v1:settings",
   units: "ozelders:v1:units",
   submissions: "ozelders:v1:submissions",
@@ -18,6 +20,7 @@ const KEYS = {
 
 interface LocalStoreData {
   initialized: boolean;
+  syncedCatalogIds: string[];
   settings: SiteSettings;
   units: HomeworkUnit[];
   submissions: StudentSubmission[];
@@ -51,7 +54,6 @@ function getRedisClient(): Redis | null {
   return cachedRedis;
 }
 
-// Fallback in-memory store (used only if running on read-only serverless without Redis connected)
 const globalMemory = globalThis as unknown as {
   __ozeldersMemoryStore?: LocalStoreData;
 };
@@ -59,8 +61,9 @@ const globalMemory = globalThis as unknown as {
 function getInitialStore(): LocalStoreData {
   return {
     initialized: true,
+    syncedCatalogIds: CATALOG_UNITS.map((u) => u.id),
     settings: { ...DEFAULT_SETTINGS },
-    units: [DEMO_UNIT],
+    units: [...CATALOG_UNITS],
     submissions: [],
   };
 }
@@ -77,23 +80,71 @@ export function getStorageMode(): StorageMode {
   return "memory-ephemeral";
 }
 
+function mergeNewCatalogUnits(
+  existingUnits: HomeworkUnit[],
+  syncedIds: string[]
+): { units: HomeworkUnit[]; syncedIds: string[]; changed: boolean } {
+  const syncedSet = new Set(syncedIds);
+  const existingIds = new Set(existingUnits.map((u) => u.id));
+  const newlyAdded: HomeworkUnit[] = [];
+
+  for (const catalogUnit of CATALOG_UNITS) {
+    if (!syncedSet.has(catalogUnit.id)) {
+      syncedSet.add(catalogUnit.id);
+      if (!existingIds.has(catalogUnit.id)) {
+        newlyAdded.push(catalogUnit);
+      }
+    }
+  }
+
+  if (newlyAdded.length === 0 && syncedSet.size === syncedIds.length) {
+    return { units: existingUnits, syncedIds, changed: false };
+  }
+
+  return {
+    units: [...newlyAdded, ...existingUnits],
+    syncedIds: Array.from(syncedSet),
+    changed: true,
+  };
+}
+
 async function readLocalStore(): Promise<LocalStoreData> {
   if (!canUseLocalFile()) {
     if (!globalMemory.__ozeldersMemoryStore) {
       globalMemory.__ozeldersMemoryStore = getInitialStore();
+    } else {
+      const merged = mergeNewCatalogUnits(
+        globalMemory.__ozeldersMemoryStore.units,
+        globalMemory.__ozeldersMemoryStore.syncedCatalogIds || []
+      );
+      if (merged.changed) {
+        globalMemory.__ozeldersMemoryStore.units = merged.units;
+        globalMemory.__ozeldersMemoryStore.syncedCatalogIds = merged.syncedIds;
+      }
     }
     return globalMemory.__ozeldersMemoryStore;
   }
 
   try {
     const raw = await fs.readFile(LOCAL_FILE_PATH, "utf-8");
-    const parsed = JSON.parse(raw) as LocalStoreData;
-    return {
+    const parsed = JSON.parse(raw) as Partial<LocalStoreData>;
+    const units = Array.isArray(parsed.units) ? parsed.units : [...CATALOG_UNITS];
+    const syncedIds = Array.isArray(parsed.syncedCatalogIds)
+      ? parsed.syncedCatalogIds
+      : units.map((u) => u.id);
+
+    const merged = mergeNewCatalogUnits(units, syncedIds);
+    const data: LocalStoreData = {
       initialized: true,
+      syncedCatalogIds: merged.syncedIds,
       settings: parsed.settings ?? { ...DEFAULT_SETTINGS },
-      units: Array.isArray(parsed.units) ? parsed.units : [DEMO_UNIT],
+      units: merged.units,
       submissions: Array.isArray(parsed.submissions) ? parsed.submissions : [],
     };
+    if (merged.changed) {
+      await writeLocalStore(data);
+    }
+    return data;
   } catch {
     const initial = getInitialStore();
     await writeLocalStore(initial);
@@ -111,22 +162,44 @@ async function writeLocalStore(data: LocalStoreData): Promise<void> {
   await fs.writeFile(LOCAL_FILE_PATH, JSON.stringify(data, null, 2), "utf-8");
 }
 
-async function ensureRedisSeeded(redis: Redis): Promise<void> {
+async function ensureRedisSynced(redis: Redis): Promise<void> {
   const initialized = await redis.get<boolean>(KEYS.initialized);
-  if (initialized) return;
+  if (!initialized) {
+    await Promise.all([
+      redis.set(KEYS.settings, DEFAULT_SETTINGS),
+      redis.set(KEYS.units, CATALOG_UNITS),
+      redis.set(
+        KEYS.syncedCatalogIds,
+        CATALOG_UNITS.map((u) => u.id)
+      ),
+      redis.set(KEYS.submissions, []),
+      redis.set(KEYS.initialized, true),
+    ]);
+    return;
+  }
 
-  await Promise.all([
-    redis.set(KEYS.settings, DEFAULT_SETTINGS),
-    redis.set(KEYS.units, [DEMO_UNIT]),
-    redis.set(KEYS.submissions, []),
-    redis.set(KEYS.initialized, true),
-  ]);
+  const syncedIds = (await redis.get<string[]>(KEYS.syncedCatalogIds)) || [];
+  const hasUnseen = CATALOG_UNITS.some((u) => !syncedIds.includes(u.id));
+  if (!hasUnseen) return;
+
+  const existingUnits = (await redis.get<HomeworkUnit[]>(KEYS.units)) || [];
+  // Treat already-present units from v1 before syncedCatalogIds existed as already synced
+  const baselineIds =
+    syncedIds.length > 0 ? syncedIds : existingUnits.map((u) => u.id);
+  const merged = mergeNewCatalogUnits(existingUnits, baselineIds);
+
+  if (merged.changed) {
+    await Promise.all([
+      redis.set(KEYS.units, merged.units),
+      redis.set(KEYS.syncedCatalogIds, merged.syncedIds),
+    ]);
+  }
 }
 
 export async function getSettings(): Promise<SiteSettings> {
   const redis = getRedisClient();
   if (redis) {
-    await ensureRedisSeeded(redis);
+    await ensureRedisSynced(redis);
     const data = await redis.get<SiteSettings>(KEYS.settings);
     return data ?? { ...DEFAULT_SETTINGS };
   }
@@ -144,7 +217,7 @@ export async function saveSettings(settings: SiteSettings): Promise<SiteSettings
 
   const redis = getRedisClient();
   if (redis) {
-    await ensureRedisSeeded(redis);
+    await ensureRedisSynced(redis);
     await redis.set(KEYS.settings, clean);
     return clean;
   }
@@ -157,7 +230,7 @@ export async function saveSettings(settings: SiteSettings): Promise<SiteSettings
 export async function getAllUnits(): Promise<HomeworkUnit[]> {
   const redis = getRedisClient();
   if (redis) {
-    await ensureRedisSeeded(redis);
+    await ensureRedisSynced(redis);
     const data = await redis.get<HomeworkUnit[]>(KEYS.units);
     return Array.isArray(data) ? data : [];
   }
@@ -195,7 +268,7 @@ export async function upsertUnit(unit: HomeworkUnit): Promise<HomeworkUnit> {
 
   const redis = getRedisClient();
   if (redis) {
-    await ensureRedisSeeded(redis);
+    await ensureRedisSynced(redis);
     await redis.set(KEYS.units, nextUnits);
     return normalized;
   }
@@ -212,7 +285,7 @@ export async function deleteUnit(id: string): Promise<boolean> {
 
   const redis = getRedisClient();
   if (redis) {
-    await ensureRedisSeeded(redis);
+    await ensureRedisSynced(redis);
     await redis.set(KEYS.units, nextUnits);
     return true;
   }
@@ -225,7 +298,7 @@ export async function deleteUnit(id: string): Promise<boolean> {
 export async function getSubmissions(): Promise<StudentSubmission[]> {
   const redis = getRedisClient();
   if (redis) {
-    await ensureRedisSeeded(redis);
+    await ensureRedisSynced(redis);
     const data = await redis.get<StudentSubmission[]>(KEYS.submissions);
     return Array.isArray(data) ? data : [];
   }
@@ -237,12 +310,11 @@ export async function addSubmission(
   submission: StudentSubmission
 ): Promise<StudentSubmission> {
   const submissions = await getSubmissions();
-  // Keep latest 100 submissions so Redis stays tiny and fast
   const next = [submission, ...submissions].slice(0, 100);
 
   const redis = getRedisClient();
   if (redis) {
-    await ensureRedisSeeded(redis);
+    await ensureRedisSynced(redis);
     await redis.set(KEYS.submissions, next);
     return submission;
   }
@@ -259,7 +331,7 @@ export async function deleteSubmission(id: string): Promise<boolean> {
 
   const redis = getRedisClient();
   if (redis) {
-    await ensureRedisSeeded(redis);
+    await ensureRedisSynced(redis);
     await redis.set(KEYS.submissions, next);
     return true;
   }

@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { isTeacherAuthenticated, isUsingDefaultPassword } from "@/lib/auth";
-import { isGeminiConfigured } from "@/lib/gemini";
 import {
   getAllUnits,
   getSettings,
@@ -26,7 +25,6 @@ export async function GET() {
 
     const status: SystemStatus = {
       storageMode: getStorageMode(),
-      geminiConfigured: isGeminiConfigured(),
       usingDefaultPassword: isUsingDefaultPassword(),
     };
 

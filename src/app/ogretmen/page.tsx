@@ -1,5 +1,4 @@
 import { isTeacherAuthenticated, isUsingDefaultPassword } from "@/lib/auth";
-import { isGeminiConfigured } from "@/lib/gemini";
 import {
   getAllUnits,
   getSettings,
@@ -31,7 +30,6 @@ export default async function TeacherPage() {
       initialSubmissions={submissions}
       status={{
         storageMode: getStorageMode(),
-        geminiConfigured: isGeminiConfigured(),
         usingDefaultPassword: isUsingDefaultPassword(),
       }}
     />

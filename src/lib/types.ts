@@ -116,6 +116,5 @@ export type StorageMode = "upstash-redis" | "local-file" | "memory-ephemeral";
 
 export interface SystemStatus {
   storageMode: StorageMode;
-  geminiConfigured: boolean;
   usingDefaultPassword: boolean;
 }

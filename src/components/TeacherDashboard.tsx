@@ -10,11 +10,9 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
-  Loader2,
   LogOut,
   Pencil,
   Plus,
-  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -26,7 +24,7 @@ import {
 } from "@/lib/types";
 import TeacherUnitEditor from "./TeacherUnitEditor";
 
-type MainTab = "units" | "generate" | "submissions" | "settings";
+type MainTab = "units" | "submissions" | "settings";
 
 function formatDateTimeTr(iso: string): string {
   const d = new Date(iso);
@@ -76,31 +74,15 @@ export default function TeacherDashboard({
   const [submissions, setSubmissions] = useState<StudentSubmission[]>(initialSubmissions);
   const [editingUnit, setEditingUnit] = useState<HomeworkUnit | null>(null);
 
-  // Toast feedback
   const [toast, setToast] = useState<string>("");
   function showToast(msg: string) {
     setToast(msg);
     setTimeout(() => setToast((cur) => (cur === msg ? "" : cur)), 3500);
   }
 
-  // AI Generator state
-  const [genMode, setGenMode] = useState<"mixed" | "vocabulary" | "grammar">("mixed");
-  const [genTopic, setGenTopic] = useState("");
-  const [genWords, setGenWords] = useState("");
-  const [genNotes, setGenNotes] = useState("");
-  const [genIncludeGrammar, setGenIncludeGrammar] = useState(true);
-  const [genIncludeFill, setGenIncludeFill] = useState(true);
-  const [genIncludeMc, setGenIncludeMc] = useState(true);
-  const [genIncludeReading, setGenIncludeReading] = useState(true);
-  const [generating, setGenerating] = useState(false);
-  const [genError, setGenError] = useState("");
-
-  // Submissions expand state
   const [expandedSubId, setExpandedSubId] = useState<string | null>(
     initialSubmissions[0]?.id || null
   );
-
-  // Settings saving
   const [savingSettings, setSavingSettings] = useState(false);
 
   async function handleLogout() {
@@ -146,46 +128,6 @@ export default function TeacherDashboard({
     if (res.ok) {
       setSubmissions((prev) => prev.filter((s) => s.id !== id));
       showToast("Sonuç kaydı silindi.");
-    }
-  }
-
-  async function handleGenerate() {
-    setGenError("");
-    if (!genTopic.trim() && !genWords.trim()) {
-      setGenError("En az bir konu adı veya kelime listesi yazmalısın.");
-      return;
-    }
-
-    setGenerating(true);
-    try {
-      const res = await fetch("/api/admin/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mode: genMode,
-          gradeLevel: settings.gradeLabel,
-          topic: genTopic,
-          wordsRaw: genWords,
-          customInstructions: genNotes,
-          includeGrammar: genIncludeGrammar,
-          includeFillBlanks: genIncludeFill,
-          includeMultipleChoice: genIncludeMc,
-          includeReading: genIncludeReading,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setGenError(data.error || "Ödev üretilirken hata oluştu.");
-        setGenerating(false);
-        return;
-      }
-
-      setEditingUnit(data.unit);
-      setGenerating(false);
-      showToast("Taslak oluşturuldu! Kontrol edip yayınlayabilirsin.");
-    } catch {
-      setGenError("Bağlantı hatası oluştu.");
-      setGenerating(false);
     }
   }
 
@@ -243,12 +185,11 @@ export default function TeacherDashboard({
       </header>
 
       <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-        {/* Ephemeral storage warning on Vercel if Upstash not connected yet */}
         {status.storageMode === "memory-ephemeral" && (
           <div className="mb-5 bg-[#FEF7EC] border border-[#B45309]/30 rounded-xl px-4 py-3 text-sm text-[#1C2422]">
             <strong className="text-[#B45309]">Veritabanı henüz bağlı değil:</strong>{" "}
-            Eklediğin ödevlerin ve öğrenci sonuçlarının kalıcı olması için Vercel projenin{" "}
-            <strong>Storage → Upstash Redis</strong> bölümünden ücretsiz veritabanını bağla.
+            Eklediğin ödevlerin ve öğrenci sonuçlarının kalıcı olması için Vercel
+            Environment Variables bölümüne Upstash Redis bilgilerini ekle.
           </div>
         )}
 
@@ -258,7 +199,6 @@ export default function TeacherDashboard({
           </div>
         )}
 
-        {/* If editing a unit, show full editor */}
         {editingUnit ? (
           <TeacherUnitEditor
             initialUnit={editingUnit}
@@ -286,7 +226,6 @@ export default function TeacherDashboard({
               <div className="flex items-center gap-2 border-b border-stone-200 min-w-max">
                 {[
                   { key: "units" as const, label: `Ödevler (${units.length})` },
-                  { key: "generate" as const, label: "Akıllı Ödev Oluştur" },
                   {
                     key: "submissions" as const,
                     label: `Öğrenci Sonuçları (${submissions.length})`,
@@ -320,31 +259,22 @@ export default function TeacherDashboard({
                       ekranında görünür.
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setTab("generate")}
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-lg bg-[#0F6B6E] hover:bg-[#0B5558] text-white text-sm font-semibold whitespace-nowrap cursor-pointer"
-                    >
-                      <Sparkles className="w-4 h-4" />
-                      AI ile Ödev Üret
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingUnit(createBlankUnit(units.length + 1))}
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-sm font-semibold text-[#1C2422] whitespace-nowrap cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4" />
-                      Manuel Ekle
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingUnit(createBlankUnit(units.length + 1))}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-lg bg-[#0F6B6E] hover:bg-[#0B5558] text-white text-sm font-semibold whitespace-nowrap cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Yeni Ödev Ekle
+                  </button>
                 </div>
 
                 {units.length === 0 ? (
                   <div className="bg-white border border-stone-200 rounded-xl p-8 text-center">
                     <p className="font-semibold text-[#1C2422]">Henüz ödev eklenmemiş.</p>
                     <p className="text-sm text-[#5A6562] mt-1">
-                      Yukarıdan AI ile hızlıca üretebilir veya manuel yeni ödev oluşturabilirsin.
+                      Yukarıdan yeni bir ödev ekleyebilir veya yeni ünite yüklendiğinde
+                      buradan yönetebilirsin.
                     </p>
                   </div>
                 ) : (
@@ -427,162 +357,7 @@ export default function TeacherDashboard({
               </section>
             )}
 
-            {/* ==================== TAB 2: AI GENERATOR ==================== */}
-            {tab === "generate" && (
-              <section className="bg-white border border-stone-200 rounded-xl p-5 sm:p-7 space-y-5">
-                <div>
-                  <h1 className="text-xl font-bold text-[#1C2422]">
-                    Akıllı Ödev Oluşturucu
-                  </h1>
-                  <p className="mt-1 text-sm text-[#5A6562]">
-                    Kelime listesi veya dilbilgisi konusunu yaz; {settings.gradeLabel}{" "}
-                    seviyesinde kelime kartları, konu özeti, boşluk doldurma, test ve okuma
-                    parçası taslağı saniyeler içinde hazırlansın. Yayınlamadan önce her soruyu
-                    düzenleyebilirsin.
-                  </p>
-                </div>
-
-                {!status.geminiConfigured && (
-                  <div className="bg-[#FEF7EC] border-l-4 border-[#B45309] rounded-r-lg p-4 text-sm text-[#1C2422] space-y-1">
-                    <p className="font-semibold text-[#B45309]">
-                      Gemini API Anahtarı Henüz Eklenmemiş
-                    </p>
-                    <p className="text-[#5A6562]">
-                      Otomatik üretim için Google AI Studio&apos;dan (aistudio.google.com)
-                      ücretsiz API anahtarı alıp Vercel&apos;de{" "}
-                      <code className="bg-white px-1.5 py-0.5 rounded border border-stone-200">
-                        GEMINI_API_KEY
-                      </code>{" "}
-                      olarak eklemen yeterli. O zamana kadar &ldquo;Ödevler → Manuel Ekle →
-                      JSON&rdquo; üzerinden de anında ödev ekleyebilirsin.
-                    </p>
-                  </div>
-                )}
-
-                {/* Mode selector */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {[
-                    { key: "mixed" as const, label: "Kelime + Konu" },
-                    { key: "vocabulary" as const, label: "Sadece Kelimelerden" },
-                    { key: "grammar" as const, label: "Dilbilgisi Konusundan" },
-                  ].map((m) => (
-                    <button
-                      key={m.key}
-                      type="button"
-                      onClick={() => setGenMode(m.key)}
-                      className={`px-3.5 py-2.5 min-h-[44px] rounded-lg border text-sm font-semibold cursor-pointer transition-colors ${
-                        genMode === m.key
-                          ? "border-[#0F6B6E] bg-[#EDF5F5] text-[#0B4F52]"
-                          : "border-stone-200 bg-[#FAFAF8] text-[#5A6562] hover:text-[#1C2422]"
-                      }`}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="space-y-4">
-                  {genMode !== "vocabulary" && (
-                    <div>
-                      <label className="block text-sm font-semibold text-[#1C2422] mb-1.5">
-                        Dilbilgisi Konusu / Ünite Başlığı
-                      </label>
-                      <input
-                        type="text"
-                        value={genTopic}
-                        onChange={(e) => setGenTopic(e.target.value)}
-                        placeholder="Örn: Have got / Has got, Simple Present Tense, Can / Can't, Must / Mustn't"
-                        className="w-full px-3.5 py-2.5 rounded-lg border border-stone-300 bg-[#FAFAF8]"
-                      />
-                    </div>
-                  )}
-
-                  {genMode !== "grammar" && (
-                    <div>
-                      <label className="block text-sm font-semibold text-[#1C2422] mb-1.5">
-                        Verilecek Kelimeler (virgülle veya alt alta yaz)
-                      </label>
-                      <textarea
-                        rows={4}
-                        value={genWords}
-                        onChange={(e) => setGenWords(e.target.value)}
-                        placeholder="Örn: noisy, tidy, naughty, nervous, lazy, polite, calm, messy, brave, kind, afraid of, solve"
-                        className="w-full px-3.5 py-2.5 rounded-lg border border-stone-300 bg-[#FAFAF8]"
-                      />
-                    </div>
-                  )}
-
-                  <div>
-                    <label className="block text-sm font-semibold text-[#1C2422] mb-2">
-                      Hangi Bölümler Oluşturulsun?
-                    </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-sm">
-                      {[
-                        { label: "Konu Özeti", val: genIncludeGrammar, set: setGenIncludeGrammar },
-                        { label: "Boşluk Doldurma", val: genIncludeFill, set: setGenIncludeFill },
-                        { label: "Çoktan Seçmeli", val: genIncludeMc, set: setGenIncludeMc },
-                        { label: "Okuma Parçası", val: genIncludeReading, set: setGenIncludeReading },
-                      ].map((opt) => (
-                        <label
-                          key={opt.label}
-                          className="flex items-center gap-2 p-2.5 rounded-lg border border-stone-200 bg-[#FAFAF8] cursor-pointer"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={opt.val}
-                            onChange={(e) => opt.set(e.target.checked)}
-                            className="w-4 h-4 accent-[#0F6B6E]"
-                          />
-                          <span className="font-medium text-[#1C2422]">{opt.label}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-semibold text-[#1C2422] mb-1.5">
-                      Ek Yönerge (Opsiyonel)
-                    </label>
-                    <input
-                      type="text"
-                      value={genNotes}
-                      onChange={(e) => setGenNotes(e.target.value)}
-                      placeholder="Örn: Okuma parçası futbol veya hayvanlarla ilgili olsun, cümleler kısa kalsın."
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-stone-300 bg-[#FAFAF8]"
-                    />
-                  </div>
-                </div>
-
-                {genError && (
-                  <p className="text-sm font-medium text-[#C2412D] bg-[#FDF0EE] px-4 py-3 rounded-lg">
-                    {genError}
-                  </p>
-                )}
-
-                <div className="pt-2">
-                  <button
-                    type="button"
-                    disabled={generating}
-                    onClick={handleGenerate}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[48px] rounded-lg bg-[#0F6B6E] hover:bg-[#0B5558] disabled:opacity-60 text-white text-sm sm:text-base font-semibold cursor-pointer"
-                  >
-                    {generating ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        Ödev Taslağı Hazırlanıyor...
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="w-4 h-4" />
-                        Ödev Taslağı Oluştur
-                      </>
-                    )}
-                  </button>
-                </div>
-              </section>
-            )}
-
-            {/* ==================== TAB 3: SUBMISSIONS ==================== */}
+            {/* ==================== TAB 2: SUBMISSIONS ==================== */}
             {tab === "submissions" && (
               <section className="space-y-4">
                 <div>
@@ -724,7 +499,7 @@ export default function TeacherDashboard({
               </section>
             )}
 
-            {/* ==================== TAB 4: SETTINGS ==================== */}
+            {/* ==================== TAB 3: SETTINGS ==================== */}
             {tab === "settings" && (
               <section className="space-y-5">
                 <div className="bg-white border border-stone-200 rounded-xl p-5 sm:p-6 space-y-4">
@@ -807,14 +582,6 @@ export default function TeacherDashboard({
                           : status.storageMode === "local-file"
                             ? "Yerel Dosya Modu (Geliştirme)"
                             : "Bağlı Değil (Vercel'de Upstash Redis ekle)"}
-                      </dd>
-                    </div>
-                    <div className="py-2.5 flex items-center justify-between gap-4">
-                      <dt className="text-[#5A6562]">Gemini AI Ödev Üretici</dt>
-                      <dd className="font-semibold text-[#1C2422]">
-                        {status.geminiConfigured
-                          ? "Aktif (GEMINI_API_KEY tanımlı)"
-                          : "Anahtar bekleniyor (GEMINI_API_KEY)"}
                       </dd>
                     </div>
                     <div className="py-2.5 flex items-center justify-between gap-4">
