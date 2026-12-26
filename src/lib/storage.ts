@@ -306,6 +306,7 @@ function sanitizeUnit(raw: unknown): HomeworkUnit | null {
     title,
     subtitle: asTrimmedString(raw.subtitle),
     topicTag: asTrimmedString(raw.topicTag) || "Çalışma",
+    language: raw.language === "tr" ? "tr" : raw.language === "en" ? "en" : undefined,
     published: Boolean(raw.published),
     createdAt: asTrimmedString(raw.createdAt) || now,
     updatedAt: asTrimmedString(raw.updatedAt) || now,

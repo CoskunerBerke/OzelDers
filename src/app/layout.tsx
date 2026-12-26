@@ -10,8 +10,8 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "İngilizce Çalışma Defteri",
-  description: "5. ve 6. sınıf etkileşimli İngilizce kelime, dilbilgisi ve okuma çalışmaları.",
+  title: "Çalışma Defteri",
+  description: "5. ve 6. sınıf etkileşimli Matematik, Fen Bilimleri ve İngilizce çalışma defteri.",
 };
 
 export const viewport: Viewport = {

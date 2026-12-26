@@ -644,7 +644,9 @@ export default function TeacherDashboard({
                                 {unit.title || "Başlıksız Ödev"}
                               </h2>
                               <p className="mt-1 text-xs sm:text-sm text-[#5A6562]">
-                                {unit.vocabulary.length} Kelime · {unit.grammar.length} Konu ·{" "}
+                                {unit.vocabulary.length}{" "}
+                                {unit.language === "tr" ? "Kavram" : "Kelime"} ·{" "}
+                                {unit.grammar.length} Konu ·{" "}
                                 {unit.fillBlanks.length} Boşluk · {unit.multipleChoice.length}{" "}
                                 Test
                                 {unit.reading?.text ? " · Okuma" : ""}

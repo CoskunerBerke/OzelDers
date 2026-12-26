@@ -78,6 +78,8 @@ export interface HomeworkUnit {
   title: string;
   subtitle: string;
   topicTag: string;
+  /** "en" (default) enables English TTS & True/False labels; "tr" uses Turkish labels & hides English TTS */
+  language?: "en" | "tr";
   published: boolean;
   createdAt: string;
   updatedAt: string;

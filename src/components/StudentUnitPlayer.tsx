@@ -158,15 +158,22 @@ export default function StudentUnitPlayer({
   settings: SiteSettings;
   isPreview?: boolean;
 }) {
+  const isTurkishUnit = unit.language === "tr";
+
   const sections = useMemo(() => {
     const list: { key: SectionKey; label: string }[] = [];
-    if (unit.vocabulary.length > 0) list.push({ key: "vocabulary", label: "Kelimeler" });
+    if (unit.vocabulary.length > 0) {
+      list.push({
+        key: "vocabulary",
+        label: isTurkishUnit ? "Kavramlar" : "Kelimeler",
+      });
+    }
     if (unit.grammar.length > 0) list.push({ key: "grammar", label: "Konu Özeti" });
     if (unit.fillBlanks.length > 0) list.push({ key: "fillBlanks", label: "Boşluk Doldurma" });
     if (unit.multipleChoice.length > 0) list.push({ key: "multipleChoice", label: "Test" });
     if (unit.reading) list.push({ key: "reading", label: "Okuma" });
     return list;
-  }, [unit]);
+  }, [unit, isTurkishUnit]);
 
   const [activeSection, setActiveSection] = useState<SectionKey>(
     sections[0]?.key || "vocabulary"
@@ -207,7 +214,9 @@ export default function StudentUnitPlayer({
   const firstSectionKeyRef = useRef<SectionKey>(sections[0]?.key || "vocabulary");
   firstSectionKeyRef.current = sections[0]?.key || "vocabulary";
 
-  // Detect Web Speech API support on client mount (avoids SSR hydration mismatch)
+  // Detect Web Speech API support on client mount (enabled for English units)
+  const canUseEnglishSpeech = speechSupported && !isTurkishUnit;
+
   useEffect(() => {
     const supported = isSpeechSupported();
     setSpeechSupported(supported);
@@ -543,13 +552,15 @@ export default function StudentUnitPlayer({
     if (unit.reading) {
       for (const tf of unit.reading.trueFalse) {
         const chosen = progress.tfAnswers[tf.id];
+        const trueLabel = isTurkishUnit ? "Doğru" : "Doğru (True)";
+        const falseLabel = isTurkishUnit ? "Yanlış" : "Yanlış (False)";
         details.push({
           section: "readingTF",
           questionId: tf.id,
           prompt: tf.statement,
           studentAnswer:
-            chosen === undefined ? "(Boş)" : chosen ? "Doğru (True)" : "Yanlış (False)",
-          correctAnswer: tf.answer ? "Doğru (True)" : "Yanlış (False)",
+            chosen === undefined ? "(Boş)" : chosen ? trueLabel : falseLabel,
+          correctAnswer: tf.answer ? trueLabel : falseLabel,
           isCorrect: chosen === tf.answer,
         });
       }
@@ -957,12 +968,16 @@ export default function StudentUnitPlayer({
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div>
                     <h2 className="text-lg font-bold text-[#1C2422]">
-                      Kelimeler ({unit.vocabulary.length})
+                      {isTurkishUnit
+                        ? `Temel Kavramlar (${unit.vocabulary.length})`
+                        : `Kelimeler (${unit.vocabulary.length})`}
                     </h2>
                     <p className="text-sm text-[#5A6562]">
-                      {speechSupported
+                      {canUseEnglishSpeech
                         ? "Dinle butonuna basarak İngilizce okunuşunu duyabilirsin."
-                        : "Kartları okuyarak kelimeleri ve örnek cümleleri tekrar edebilirsin."}
+                        : isTurkishUnit
+                          ? "Kartları inceleyerek kavramları ve örnekleri tekrar edebilirsin."
+                          : "Kartları okuyarak kelimeleri ve örnek cümleleri tekrar edebilirsin."}
                     </p>
                   </div>
                   <button
@@ -980,7 +995,7 @@ export default function StudentUnitPlayer({
                     {hideMeanings ? (
                       <>
                         <Eye className="w-4 h-4 shrink-0" />
-                        Anlamları Göster
+                        {isTurkishUnit ? "Açıklamaları Göster" : "Anlamları Göster"}
                       </>
                     ) : (
                       <>
@@ -1013,7 +1028,7 @@ export default function StudentUnitPlayer({
                             <h3 className="text-xl font-bold text-[#1C2422] tracking-tight break-words min-w-0 pt-1">
                               {item.word}
                             </h3>
-                            {speechSupported && (
+                            {canUseEnglishSpeech && (
                               <button
                                 type="button"
                                 onClick={() => handleToggleSpeak(wordAudioId, item.word)}
@@ -1056,7 +1071,9 @@ export default function StudentUnitPlayer({
                               }
                               className="mt-2.5 w-full min-h-[44px] px-3 py-2 rounded-lg border border-dashed border-[#D6D3C9] bg-[#FAF9F6] hover:border-[#0F6B6E]/60 hover:text-[#0F6B6E] text-sm font-medium text-[#5A6562] cursor-pointer text-left transition-colors"
                             >
-                              Türkçesini görmek için dokun
+                              {isTurkishUnit
+                                ? "Açıklamasını görmek için dokun"
+                                : "Türkçesini görmek için dokun"}
                             </button>
                           )}
 
@@ -1066,7 +1083,7 @@ export default function StudentUnitPlayer({
                                 <p className="text-sm sm:text-[15px] text-[#1C2422] leading-relaxed pt-1 min-w-0 break-words">
                                   {item.example}
                                 </p>
-                                {speechSupported && (
+                                {canUseEnglishSpeech && (
                                   <button
                                     type="button"
                                     onClick={() => handleToggleSpeak(exAudioId, item.example!)}
@@ -1179,7 +1196,7 @@ export default function StudentUnitPlayer({
                     {g.examples.length > 0 && (
                       <div className="space-y-2.5">
                         <h3 className="text-xs font-semibold uppercase tracking-wider text-[#5A6562]">
-                          Örnek Cümleler
+                          {isTurkishUnit ? "Çözümlü Örnekler" : "Örnek Cümleler"}
                         </h3>
                         <div className="divide-y divide-[#ECEAE3] border border-[#E6E4DD] rounded-lg bg-[#FAF9F6]">
                           {g.examples.map((ex, eIdx) => {
@@ -1201,7 +1218,7 @@ export default function StudentUnitPlayer({
                                     </p>
                                   )}
                                 </div>
-                                {speechSupported && (
+                                {canUseEnglishSpeech && (
                                   <button
                                     type="button"
                                     onClick={() => handleToggleSpeak(exId, ex.en)}
@@ -1254,7 +1271,9 @@ export default function StudentUnitPlayer({
                   <div className="bg-white border border-[#E6E4DD] rounded-xl shadow-[0_1px_2px_rgba(28,36,34,0.04)] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                       <p className="text-xs font-semibold uppercase tracking-wider text-[#5A6562]">
-                        Kelime Bankası (Dokunarak doldur)
+                        {isTurkishUnit
+                          ? "Cevap Bankası (Dokunarak doldur)"
+                          : "Kelime Bankası (Dokunarak doldur)"}
                       </p>
                       {focusedBlankQuestionNum !== null && (
                         <span className="text-xs font-semibold text-[#0F6B6E] tabular-nums">
@@ -1547,7 +1566,7 @@ export default function StudentUnitPlayer({
                         {unit.reading.title}
                       </h2>
                     </div>
-                    {speechSupported && (
+                    {canUseEnglishSpeech && (
                       <button
                         type="button"
                         onClick={() =>
@@ -1600,7 +1619,9 @@ export default function StudentUnitPlayer({
                 {unit.reading.trueFalse.length > 0 && (
                   <div className="space-y-3">
                     <h3 className="text-base font-bold text-[#1C2422]">
-                      A. Metne göre Doğru (True) veya Yanlış (False) seç
+                      {isTurkishUnit
+                        ? "A. Metne göre Doğru veya Yanlış seç"
+                        : "A. Metne göre Doğru (True) veya Yanlış (False) seç"}
                     </h3>
                     {unit.reading.trueFalse.map((tf, idx) => {
                       const chosen = progress.tfAnswers[tf.id];
@@ -1629,8 +1650,8 @@ export default function StudentUnitPlayer({
 
                             <div className="grid grid-cols-2 gap-2 sm:w-56 shrink-0">
                               {[
-                                { val: true, label: "True" },
-                                { val: false, label: "False" },
+                                { val: true, label: isTurkishUnit ? "Doğru" : "True" },
+                                { val: false, label: isTurkishUnit ? "Yanlış" : "False" },
                               ].map((opt) => {
                                 const isSelected = chosen === opt.val;
                                 const isRightOpt = tf.answer === opt.val;

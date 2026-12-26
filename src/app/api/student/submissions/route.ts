@@ -123,7 +123,14 @@ function gradeUnitOnServer(
     for (const tf of unit.reading.trueFalse) {
       const rawStudent = submittedMap.get(`readingTF::${tf.id}`) ?? "";
       const parsedBool = parseTrueFalseAnswer(rawStudent);
-      const correctAnswer = tf.answer ? "Doğru (True)" : "Yanlış (False)";
+      const isTr = unit.language === "tr";
+      const correctAnswer = tf.answer
+        ? isTr
+          ? "Doğru"
+          : "Doğru (True)"
+        : isTr
+          ? "Yanlış"
+          : "Yanlış (False)";
       const isCorrect = parsedBool !== undefined && parsedBool === tf.answer;
 
       details.push({

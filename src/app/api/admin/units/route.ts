@@ -700,6 +700,8 @@ export async function POST(req: NextRequest) {
     title: title.value,
     subtitle: subtitle.value,
     topicTag: topicTag.value || "Çalışma",
+    language:
+      body.language === "tr" ? "tr" : body.language === "en" ? "en" : undefined,
     published: Boolean(body.published),
     createdAt,
     updatedAt: now,

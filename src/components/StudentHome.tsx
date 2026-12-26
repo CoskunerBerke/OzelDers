@@ -35,7 +35,8 @@ function formatDateTr(iso?: string): string | null {
 
 function getUnitSummaryParts(unit: HomeworkUnit): string[] {
   const parts: string[] = [];
-  if (unit.vocabulary.length > 0) parts.push(`${unit.vocabulary.length} Kelime`);
+  const vocabLabel = unit.language === "tr" ? "Kavram" : "Kelime";
+  if (unit.vocabulary.length > 0) parts.push(`${unit.vocabulary.length} ${vocabLabel}`);
   if (unit.grammar.length > 0) parts.push("Konu Özeti");
   if (unit.fillBlanks.length > 0) parts.push(`${unit.fillBlanks.length} Boşluk`);
   if (unit.multipleChoice.length > 0) parts.push(`${unit.multipleChoice.length} Test`);
@@ -229,7 +230,7 @@ export default function StudentHome({
             <span className="font-bold text-base sm:text-lg tracking-tight text-[#1C2422] truncate">
               {settings.studentName}
               <span className="text-[#B8B4A8] font-normal mx-1.5">/</span>
-              <span className="font-semibold text-[#0F6B6E]">İngilizce</span>
+              <span className="font-semibold text-[#0F6B6E]">Çalışma Defteri</span>
             </span>
           </Link>
 

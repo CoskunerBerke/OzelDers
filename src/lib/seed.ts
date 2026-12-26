@@ -3,9 +3,9 @@ import { HomeworkUnit, SiteSettings } from "./types";
 export const DEFAULT_SETTINGS: SiteSettings = {
   studentName: "Bulut",
   teacherName: "Berke Hoca",
-  gradeLabel: "5. Sınıf İngilizce",
+  gradeLabel: "5. Sınıf",
   welcomeNote:
-    "Her çalışmada önce kelimeleri dinle, konu özetine göz at, sonra alıştırmaları kendi hızında çöz.",
+    "Her çalışmada önce kavramlara ve konu özetine göz at, sonra alıştırmaları kendi hızında çöz.",
 };
 
 export const DEMO_UNIT: HomeworkUnit = {
